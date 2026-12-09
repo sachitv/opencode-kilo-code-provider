@@ -127,8 +127,8 @@ export function toKiloModel(item: OpenRouterModel, npm: string): KiloModel {
 
 function discoveryURL(organizationId: string | undefined): string {
   return organizationId
-    ? `${KILO_CODE_DISCOVERY_BASE}/api/organizations/${organizationId}`
-    : `${KILO_CODE_DISCOVERY_BASE}/api/openrouter`;
+    ? `${KILO_CODE_DISCOVERY_BASE}/organizations/${organizationId}`
+    : KILO_CODE_DISCOVERY_BASE;
 }
 
 function discoveryHeaders(options: DiscoveryOptions, apiKey: string | undefined): Record<string, string> {
