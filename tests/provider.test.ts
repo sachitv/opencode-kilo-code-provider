@@ -234,7 +234,7 @@ describe("discoverKiloCodeModels", () => {
       });
 
       expect(seen).toEqual([{
-        path: "/api/organizations/org_live/models",
+        path: "/api/v1/organizations/org_live/models",
         auth: "Bearer secret-key",
         org: "org_live",
       }]);
@@ -262,14 +262,14 @@ describe("discoverKiloCodeModels", () => {
     });
 
     expect(seen).toEqual([{
-      url: "https://api.kilo.ai/api/organizations/org_123/models",
+      url: "https://ai-gateway.kilo.ai/api/v1/organizations/org_123/models",
       headers: { authorization: "Bearer secret-key", "x-kilocode-organizationid": "org_123" },
     }]);
     expect(Object.keys(models)).toEqual(["openai/gpt-5.1", "anthropic/claude-sonnet-4.5"]);
     expect(models["openai/gpt-5.1"]?.cost.input).toBe(1);
   });
 
-  test("calls public openrouter endpoint when no organizationId", async () => {
+  test("calls public gateway models endpoint when no organizationId", async () => {
     const seen: Array<{ url: string }> = [];
     await discoverKiloCodeModels({
       apiKey: "key",
@@ -279,7 +279,7 @@ describe("discoverKiloCodeModels", () => {
         return Response.json({ data: [mockModel("kilo-auto/free")] });
       },
     });
-    expect(seen).toEqual([{ url: "https://api.kilo.ai/api/openrouter/models" }]);
+    expect(seen).toEqual([{ url: "https://ai-gateway.kilo.ai/api/v1/models" }]);
   });
 
   test("returns empty on non-ok response", async () => {
@@ -322,11 +322,11 @@ describe("KiloCodeOpenCodeProvider", () => {
     const config: Config = {};
     await hooks.config?.(config);
 
-    expect(requests).toEqual(["https://api.kilo.ai/api/organizations/org_cfg/models org_cfg"]);
+    expect(requests).toEqual(["https://ai-gateway.kilo.ai/api/v1/organizations/org_cfg/models org_cfg"]);
     expect(config.model).toBe("kilo-code/anthropic/claude-sonnet-4.5");
     expect(config.provider?.[KILO_CODE_PROVIDER_ID]?.name).toBe("Kilo Code Gateway");
     expect(config.provider?.[KILO_CODE_PROVIDER_ID]?.options).toMatchObject({
-      baseURL: "https://api.kilo.ai/api/gateway",
+      baseURL: "https://ai-gateway.kilo.ai/api/v1",
       organizationId: "org_cfg",
       headers: { [KILO_CODE_ORGANIZATION_HEADER]: "org_cfg" },
     });
@@ -444,7 +444,7 @@ describe("OpenCode 2 plugin", () => {
       activation: "enabled",
       package: expect.stringMatching(/^aisdk:.*provider\.js$/),
       integrationID: "kilo-code",
-      settings: { baseURL: "https://api.kilo.ai/api/gateway" },
+      settings: { baseURL: "https://ai-gateway.kilo.ai/api/v1" },
       headers: { [KILO_CODE_ORGANIZATION_HEADER]: "org_v2" },
     });
     expect(registered.models?.[0]).toMatchObject({

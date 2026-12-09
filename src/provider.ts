@@ -2,8 +2,8 @@ import { createOpenAICompatible, type OpenAICompatibleProviderSettings } from "@
 import { readOpenCodeApiKey } from "./auth";
 
 export const KILO_CODE_PROVIDER_ID = "kilo-code";
-export const KILO_CODE_BASE_URL = "https://api.kilo.ai/api/gateway";
-export const KILO_CODE_DISCOVERY_BASE = "https://api.kilo.ai";
+export const KILO_CODE_BASE_URL = "https://ai-gateway.kilo.ai/api/v1";
+export const KILO_CODE_DISCOVERY_BASE = KILO_CODE_BASE_URL;
 export const KILO_CODE_ORGANIZATION_HEADER = "X-KiloCode-OrganizationId";
 
 type KiloCodeProviderSettings = Omit<OpenAICompatibleProviderSettings, "baseURL" | "name"> & {

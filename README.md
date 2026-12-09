@@ -105,7 +105,7 @@ export; OpenCode 2 calls the default export's `setup` function.
 
 The package has two parts:
 
-- **`dist/provider.js`** exports `createKiloCode`, an AI SDK provider factory wrapping Kilo's OpenAI-compatible gateway at `https://api.kilo.ai/api/gateway`.
+- **`dist/provider.js`** exports `createKiloCode`, an AI SDK provider factory wrapping Kilo's OpenAI-compatible gateway at `https://ai-gateway.kilo.ai/api/v1`.
 - **`dist/index.js`** exports both plugin APIs. It registers auth, fetches models from `GET /models`, and points each discovered model at `createKiloCode`.
 
 The provider reads credentials from OpenCode at request time. No keys are stored in config files.
@@ -117,7 +117,7 @@ The provider reads credentials from OpenCode at request time. No keys are stored
 | `organizationId` | No | Kilo organization id sent as `X-KiloCode-OrganizationId`. Required for org-scoped requests. |
 | `defaultModel` | No | Sets the model if none is already configured. Defaults to `kilo-auto/free`. |
 | `providerID` | No | Override the provider id (default: `kilo-code`). |
-| `baseURL` | No | Override the Kilo gateway base URL (default: `https://api.kilo.ai/api/gateway`). |
+| `baseURL` | No | Override the Kilo gateway base URL (default: `https://ai-gateway.kilo.ai/api/v1`). |
 
 ## Development
 
