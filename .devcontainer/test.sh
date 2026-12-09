@@ -5,6 +5,21 @@ cd /workspace
 bun install --frozen-lockfile
 bun run check
 
+# OpenCode 1.x waits for a background Arborist install of @opencode-ai/plugin
+# into every config directory before loading external plugins. That install
+# can stall indefinitely on registry fetches, hanging the smoke test even
+# though the plugin under test is a local file. Pre-seed the config
+# directories with a stub node_modules + package-lock declaring the plugin
+# so V1's own dependency check skips the install (the bundled dist does not
+# import @opencode-ai/plugin from the config directory at runtime).
+seed_opencode_deps() {
+  local dir="$1"
+  local version="$2"
+  mkdir -p "$dir/node_modules/@opencode-ai/plugin"
+  printf '{"name":"opencode","dependencies":{"@opencode-ai/plugin":"%s"}}\n' "$version" > "$dir/package.json"
+  printf '{"name":"opencode","lockfileVersion":3,"packages":{"":{"dependencies":{"@opencode-ai/plugin":"%s"}}}}\n' "$version" > "$dir/package-lock.json"
+}
+
 test_version() {
   local version="$1"
   local config="$2"
@@ -14,6 +29,15 @@ test_version() {
 
   rm -rf "/tmp/opencode-${version}"
   mkdir -p "$config_home/opencode" "$data_home"
+
+  if [[ "$version" != 2.* ]]; then
+    seed_opencode_deps "$config_home/opencode" "$version"
+    seed_opencode_deps "$HOME/.config/opencode" "$version"
+    seed_opencode_deps "$HOME/.opencode" "$version"
+    if [[ -d "$working_directory/.opencode" ]]; then
+      seed_opencode_deps "$working_directory/.opencode" "$version"
+    fi
+  fi
 
   if [[ -n "${KILO_CODE_API_KEY:-}" ]]; then
     mkdir -p "$data_home/opencode"
@@ -49,7 +73,7 @@ test_version() {
     models_output=$(
       XDG_CONFIG_HOME="$config_home" \
       XDG_DATA_HOME="$data_home" \
-      timeout 60s "$opencode_command" "${models_args[@]}" 2>&1
+      timeout -k 10s 60s "$opencode_command" "${models_args[@]}" 2>&1
     )
     if [[ "$models_output" != *"kilo-code/"* ]]; then
       printf '%s\n' "$models_output"
@@ -64,7 +88,7 @@ test_version() {
       cd "$working_directory" && \
       XDG_CONFIG_HOME="$config_home" \
       XDG_DATA_HOME="$data_home" \
-      timeout 60s "$opencode_command" run --standalone "Reply with exactly OK." 2>&1
+      timeout -k 10s 60s "$opencode_command" run --standalone "Reply with exactly OK." 2>&1
     )
     printf '%s\n' "$completion_output"
     if [[ "$completion_output" != *"OK"* ]]; then
@@ -78,7 +102,7 @@ test_version() {
     completion_output=$(
       XDG_CONFIG_HOME="$config_home" \
       XDG_DATA_HOME="$data_home" \
-      timeout 60s "$opencode_command" run "Reply with exactly OK." 2>&1
+      timeout -k 10s 60s "$opencode_command" run "Reply with exactly OK." 2>&1
     )
     printf '%s\n' "$completion_output"
     if [[ "$completion_output" != *"OK"* ]]; then
