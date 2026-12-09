@@ -383,6 +383,19 @@ describe("KiloCodeOpenCodeProvider", () => {
 
     expect(config.model).toBe("kilo-code/kilo-auto/free");
   });
+
+  test("falls back to the default model when discovery fails or stalls", async () => {
+    globalThis.fetch = stubFetch(async () => {
+      throw new Error("network unavailable");
+    });
+
+    const hooks = await KiloCodeOpenCodeProvider({} as Parameters<typeof KiloCodeOpenCodeProvider>[0]);
+    const config: Config = {};
+    await hooks.config?.(config);
+
+    expect(config.model).toBe("kilo-code/kilo-auto/free");
+    expect(config.provider?.[KILO_CODE_PROVIDER_ID]?.models?.["kilo-auto/free"]?.id).toBe("kilo-auto/free");
+  });
 });
 
 describe("OpenCode 2 plugin", () => {

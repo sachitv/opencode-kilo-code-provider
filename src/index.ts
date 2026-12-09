@@ -142,11 +142,15 @@ export const KiloCodeOpenCodeProvider: Plugin = async (_ctx, rawOptions = {}) =>
       const npm = providerEntry();
       const defaultModel = options.defaultModel ?? KILO_DEFAULT_MODEL;
 
+      // Bound discovery like the V2 path and fall back to the default model
+      // on failure: a stalled Kilo response must not hang OpenCode startup.
       const models = await discoverKiloCodeModels({
         ...(organizationId ? { organizationId } : {}),
         providerID,
         providerNpm: npm,
-      });
+        fetch: (input, init) =>
+          fetch(input, { ...init, signal: AbortSignal.timeout(15_000) }),
+      }).catch(() => ({}) as Record<string, KiloModel>);
 
       config.provider[providerID] = {
         ...(config.provider[providerID] ?? {}),
