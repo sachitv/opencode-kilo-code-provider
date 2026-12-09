@@ -310,7 +310,6 @@ async function setupV2(ctx: V2Context): Promise<() => void> {
     try {
       for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
         if (event.type !== "credential.updated" && event.type !== "integration.updated" &&
-          event.type !== "server.connected" &&
           !(event.type === "credential.switched" && event.data.integrationID === providerID)) continue;
         void refresh();
       }
