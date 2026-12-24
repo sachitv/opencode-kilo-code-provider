@@ -6,7 +6,10 @@ import type { Config } from "@opencode-ai/plugin";
 import { authFilePath, readOpenCodeApiKey } from "../src/auth";
 import plugin, { KiloCodeOpenCodeProvider } from "../src/index";
 import { toKiloModel, discoverKiloCodeModels } from "../src/models";
-import { KILO_CODE_ORGANIZATION_HEADER, KILO_CODE_PROVIDER_ID } from "../src/provider";
+import {
+  KILO_CODE_ORGANIZATION_HEADER,
+  KILO_CODE_PROVIDER_ID,
+} from "../src/provider";
 
 const originalFetch = globalThis.fetch;
 const originalXdgDataHome = process.env.XDG_DATA_HOME;
@@ -18,7 +21,11 @@ async function setupV2ForTest(ctx: Parameters<typeof plugin.setup>[0]) {
   return cleanup;
 }
 
-function stubFetch(handler: Parameters<typeof fetch>[0] extends never ? never : (url: RequestInfo | URL, init?: RequestInit) => Promise<Response>): typeof fetch {
+function stubFetch(
+  handler: Parameters<typeof fetch>[0] extends never
+    ? never
+    : (url: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+): typeof fetch {
   return Object.assign(handler, { preconnect: originalFetch.preconnect });
 }
 
@@ -60,16 +67,22 @@ function eventChannel() {
         [Symbol.asyncIterator]: () => ({
           next: (): Promise<IteratorResult<unknown>> => {
             const value = queue.shift();
-            if (value !== undefined) return Promise.resolve({ value, done: false });
-            if (signal?.aborted) return Promise.resolve({ value: undefined, done: true });
+            if (value !== undefined)
+              return Promise.resolve({ value, done: false });
+            if (signal?.aborted)
+              return Promise.resolve({ value: undefined, done: true });
             return new Promise((resolve) => {
               waiters.push(resolve);
-              signal?.addEventListener("abort", () => {
-                const index = waiters.indexOf(resolve);
-                if (index < 0) return;
-                waiters.splice(index, 1);
-                resolve({ value: undefined, done: true });
-              }, { once: true });
+              signal?.addEventListener(
+                "abort",
+                () => {
+                  const index = waiters.indexOf(resolve);
+                  if (index < 0) return;
+                  waiters.splice(index, 1);
+                  resolve({ value: undefined, done: true });
+                },
+                { once: true },
+              );
             });
           },
         }),
@@ -95,7 +108,9 @@ function v2TestHarness(connection: {
   let activeCalls = 0;
   const replay = () => {
     const record: Registration = {};
-    providerTransform?.({ add: (input: Registration) => Object.assign(record, input) });
+    providerTransform?.({
+      add: (input: Registration) => Object.assign(record, input),
+    });
     registrations.push(record);
   };
   const ctx = {
@@ -103,7 +118,10 @@ function v2TestHarness(connection: {
     options: {},
     integration: {
       transform: async (callback: (editor: any) => void) => {
-        callback({ update: () => undefined, method: { update: () => undefined } });
+        callback({
+          update: () => undefined,
+          method: { update: () => undefined },
+        });
       },
       connection: {
         active: async () => {
@@ -141,8 +159,16 @@ function mockModel(id: string, overrides: Record<string, unknown> = {}) {
     name: id,
     context_length: 128000,
     max_completion_tokens: 16384,
-    pricing: { prompt: "0.000001", completion: "0.000003", input_cache_read: "0.0000001", input_cache_write: "0.0000005" },
-    architecture: { input_modalities: ["text", "image"], output_modalities: ["text"] },
+    pricing: {
+      prompt: "0.000001",
+      completion: "0.000003",
+      input_cache_read: "0.0000001",
+      input_cache_write: "0.0000005",
+    },
+    architecture: {
+      input_modalities: ["text", "image"],
+      output_modalities: ["text"],
+    },
     supported_parameters: ["tools", "temperature", "reasoning"],
     ...overrides,
   };
@@ -150,7 +176,10 @@ function mockModel(id: string, overrides: Record<string, unknown> = {}) {
 
 describe("toKiloModel", () => {
   test("parses pricing from $/token to $/M tokens", () => {
-    const m = toKiloModel(mockModel("openai/gpt-5.1", { name: "GPT-5.1" }), "file:///p.js");
+    const m = toKiloModel(
+      mockModel("openai/gpt-5.1", { name: "GPT-5.1" }),
+      "file:///p.js",
+    );
     expect(m.cost.input).toBe(1);
     expect(m.cost.output).toBe(3);
     expect(m.cost.cache_read).toBeCloseTo(0.1, 5);
@@ -158,13 +187,20 @@ describe("toKiloModel", () => {
   });
 
   test("extracts family from model id", () => {
-    expect(toKiloModel(mockModel("deepseek/deepseek-v4-pro"), "npm").family).toBe("deepseek");
-    expect(toKiloModel(mockModel("anthropic/claude-sonnet-4.5"), "npm").family).toBe("claude");
+    expect(
+      toKiloModel(mockModel("deepseek/deepseek-v4-pro"), "npm").family,
+    ).toBe("deepseek");
+    expect(
+      toKiloModel(mockModel("anthropic/claude-sonnet-4.5"), "npm").family,
+    ).toBe("claude");
     expect(toKiloModel(mockModel("kilo-auto/free"), "npm").family).toBe("");
   });
 
   test("maps capabilities from supported_parameters", () => {
-    const m = toKiloModel(mockModel("test/model", { supported_parameters: ["tools"] }), "npm");
+    const m = toKiloModel(
+      mockModel("test/model", { supported_parameters: ["tools"] }),
+      "npm",
+    );
     expect(m.tool_call).toBe(true);
     expect(m.reasoning).toBe(false);
     expect(m.temperature).toBe(false);
@@ -190,19 +226,35 @@ describe("toKiloModel", () => {
   });
 
   test("preserves variants from opencode field", () => {
-    const m = toKiloModel(mockModel("test/model", { opencode: { variants: { reasoning: { effort: "high" } } } }), "npm");
+    const m = toKiloModel(
+      mockModel("test/model", {
+        opencode: { variants: { reasoning: { effort: "high" } } },
+      }),
+      "npm",
+    );
     expect(m.variants).toEqual({ reasoning: { effort: "high" } });
   });
 
   test("computes output from context_length when max_completion_tokens missing", () => {
-    const m = toKiloModel(mockModel("test/model", { context_length: 100000, max_completion_tokens: null, top_provider: undefined }), "npm");
+    const m = toKiloModel(
+      mockModel("test/model", {
+        context_length: 100000,
+        max_completion_tokens: null,
+        top_provider: undefined,
+      }),
+      "npm",
+    );
     expect(m.limit.output).toBe(20000);
   });
 });
 
 describe("discoverKiloCodeModels", () => {
   test("fetches model data from a Kilo-compatible HTTP API", async () => {
-    const seen: Array<{ path: string; auth: string | null; org: string | null }> = [];
+    const seen: Array<{
+      path: string;
+      auth: string | null;
+      org: string | null;
+    }> = [];
     const server = Bun.serve({
       port: 0,
       fetch(req) {
@@ -215,7 +267,11 @@ describe("discoverKiloCodeModels", () => {
         return Response.json({
           data: [
             mockModel("deepseek/deepseek-v4-pro", {
-              pricing: { prompt: "0.0000024", completion: "0.0000048", input_cache_read: "0.0000002" },
+              pricing: {
+                prompt: "0.0000024",
+                completion: "0.0000048",
+                input_cache_read: "0.0000002",
+              },
             }),
           ],
         });
@@ -233,11 +289,13 @@ describe("discoverKiloCodeModels", () => {
         },
       });
 
-      expect(seen).toEqual([{
-        path: "/api/v1/organizations/org_live/models",
-        auth: "Bearer secret-key",
-        org: "org_live",
-      }]);
+      expect(seen).toEqual([
+        {
+          path: "/api/v1/organizations/org_live/models",
+          auth: "Bearer secret-key",
+          org: "org_live",
+        },
+      ]);
       expect(models["deepseek/deepseek-v4-pro"]?.cost).toEqual({
         input: 2.4,
         output: 4.8,
@@ -256,16 +314,32 @@ describe("discoverKiloCodeModels", () => {
       organizationId: "org_123",
       providerNpm: "file:///p.js",
       fetch: async (url, init) => {
-        seen.push({ url: String(url), headers: Object.fromEntries(new Headers(init?.headers).entries()) });
-        return Response.json({ data: [mockModel("openai/gpt-5.1"), mockModel("anthropic/claude-sonnet-4.5")] });
+        seen.push({
+          url: String(url),
+          headers: Object.fromEntries(new Headers(init?.headers).entries()),
+        });
+        return Response.json({
+          data: [
+            mockModel("openai/gpt-5.1"),
+            mockModel("anthropic/claude-sonnet-4.5"),
+          ],
+        });
       },
     });
 
-    expect(seen).toEqual([{
-      url: "https://ai-gateway.kilo.ai/api/v1/organizations/org_123/models",
-      headers: { authorization: "Bearer secret-key", "x-kilocode-organizationid": "org_123" },
-    }]);
-    expect(Object.keys(models)).toEqual(["openai/gpt-5.1", "anthropic/claude-sonnet-4.5"]);
+    expect(seen).toEqual([
+      {
+        url: "https://ai-gateway.kilo.ai/api/v1/organizations/org_123/models",
+        headers: {
+          authorization: "Bearer secret-key",
+          "x-kilocode-organizationid": "org_123",
+        },
+      },
+    ]);
+    expect(Object.keys(models)).toEqual([
+      "openai/gpt-5.1",
+      "anthropic/claude-sonnet-4.5",
+    ]);
     expect(models["openai/gpt-5.1"]?.cost.input).toBe(1);
   });
 
@@ -295,7 +369,8 @@ describe("discoverKiloCodeModels", () => {
     const models = await discoverKiloCodeModels({
       apiKey: "key",
       providerNpm: "npm",
-      fetch: async () => Response.json({ data: [{ id: "" }, { id: "valid/model" }] }),
+      fetch: async () =>
+        Response.json({ data: [{ id: "" }, { id: "valid/model" }] }),
     });
     expect(Object.keys(models)).toEqual(["valid/model"]);
   });
@@ -305,32 +380,52 @@ describe("KiloCodeOpenCodeProvider", () => {
   test("maps discovered API models into OpenCode provider config", async () => {
     const requests: string[] = [];
     globalThis.fetch = stubFetch(async (url, init) => {
-      requests.push(`${String(url)} ${new Headers(init?.headers).get(KILO_CODE_ORGANIZATION_HEADER)}`);
+      requests.push(
+        `${String(url)} ${new Headers(init?.headers).get(KILO_CODE_ORGANIZATION_HEADER)}`,
+      );
       return Response.json({
-        data: [mockModel("anthropic/claude-sonnet-4.5", {
-          name: "Claude Sonnet 4.5",
-          pricing: { prompt: "0.000003", completion: "0.000015", input_cache_read: "0.0000003", input_cache_write: "0.00000375" },
-          opencode: { variants: { fast: { label: "Fast" } } },
-        })],
+        data: [
+          mockModel("anthropic/claude-sonnet-4.5", {
+            name: "Claude Sonnet 4.5",
+            pricing: {
+              prompt: "0.000003",
+              completion: "0.000015",
+              input_cache_read: "0.0000003",
+              input_cache_write: "0.00000375",
+            },
+            opencode: { variants: { fast: { label: "Fast" } } },
+          }),
+        ],
       });
     });
 
-    const hooks = await KiloCodeOpenCodeProvider({} as Parameters<typeof KiloCodeOpenCodeProvider>[0], {
-      organizationId: "org_cfg",
-      defaultModel: "anthropic/claude-sonnet-4.5",
-    });
+    const hooks = await KiloCodeOpenCodeProvider(
+      {} as Parameters<typeof KiloCodeOpenCodeProvider>[0],
+      {
+        organizationId: "org_cfg",
+        defaultModel: "anthropic/claude-sonnet-4.5",
+      },
+    );
     const config: Config = {};
     await hooks.config?.(config);
 
-    expect(requests).toEqual(["https://ai-gateway.kilo.ai/api/v1/organizations/org_cfg/models org_cfg"]);
+    expect(requests).toEqual([
+      "https://ai-gateway.kilo.ai/api/v1/organizations/org_cfg/models org_cfg",
+    ]);
     expect(config.model).toBe("kilo-code/anthropic/claude-sonnet-4.5");
-    expect(config.provider?.[KILO_CODE_PROVIDER_ID]?.name).toBe("Kilo Code Gateway");
+    expect(config.provider?.[KILO_CODE_PROVIDER_ID]?.name).toBe(
+      "Kilo Code Gateway",
+    );
     expect(config.provider?.[KILO_CODE_PROVIDER_ID]?.options).toMatchObject({
       baseURL: "https://ai-gateway.kilo.ai/api/v1",
       organizationId: "org_cfg",
       headers: { [KILO_CODE_ORGANIZATION_HEADER]: "org_cfg" },
     });
-    expect(config.provider?.[KILO_CODE_PROVIDER_ID]?.models?.["anthropic/claude-sonnet-4.5"]).toMatchObject({
+    expect(
+      config.provider?.[KILO_CODE_PROVIDER_ID]?.models?.[
+        "anthropic/claude-sonnet-4.5"
+      ],
+    ).toMatchObject({
       id: "anthropic/claude-sonnet-4.5",
       name: "Claude Sonnet 4.5",
       family: "claude",
@@ -341,43 +436,63 @@ describe("KiloCodeOpenCodeProvider", () => {
   });
 
   test("uses organization id already present in config and preserves existing model", async () => {
-    globalThis.fetch = stubFetch(async () => Response.json({ data: [mockModel("kilo-auto/free")] }));
+    globalThis.fetch = stubFetch(async () =>
+      Response.json({ data: [mockModel("kilo-auto/free")] }),
+    );
 
-    const hooks = await KiloCodeOpenCodeProvider({} as Parameters<typeof KiloCodeOpenCodeProvider>[0], {
-      defaultModel: "kilo-auto/free",
-    });
+    const hooks = await KiloCodeOpenCodeProvider(
+      {} as Parameters<typeof KiloCodeOpenCodeProvider>[0],
+      {
+        defaultModel: "kilo-auto/free",
+      },
+    );
     const config: Config = {
       model: "existing/provider",
       provider: {
-        [KILO_CODE_PROVIDER_ID]: { options: { organizationId: "org_existing" } },
+        [KILO_CODE_PROVIDER_ID]: {
+          options: { organizationId: "org_existing" },
+        },
       },
     } as Config;
     await hooks.config?.(config);
 
     expect(config.model).toBe("existing/provider");
-    expect(config.provider?.[KILO_CODE_PROVIDER_ID]?.options).toMatchObject({ organizationId: "org_existing" });
+    expect(config.provider?.[KILO_CODE_PROVIDER_ID]?.options).toMatchObject({
+      organizationId: "org_existing",
+    });
   });
 
   test("honors custom provider id for auth, config, and default model", async () => {
-    globalThis.fetch = stubFetch(async () => Response.json({ data: [mockModel("kilo-auto/free")] }));
+    globalThis.fetch = stubFetch(async () =>
+      Response.json({ data: [mockModel("kilo-auto/free")] }),
+    );
 
-    const hooks = await KiloCodeOpenCodeProvider({} as Parameters<typeof KiloCodeOpenCodeProvider>[0], {
-      providerID: "custom-kilo",
-      defaultModel: "kilo-auto/free",
-    });
+    const hooks = await KiloCodeOpenCodeProvider(
+      {} as Parameters<typeof KiloCodeOpenCodeProvider>[0],
+      {
+        providerID: "custom-kilo",
+        defaultModel: "kilo-auto/free",
+      },
+    );
     const config: Config = {};
     await hooks.config?.(config);
 
     expect(hooks.auth?.provider).toBe("custom-kilo");
     expect(config.model).toBe("custom-kilo/kilo-auto/free");
-    expect(config.provider?.["custom-kilo"]?.models?.["kilo-auto/free"]?.id).toBe("kilo-auto/free");
+    expect(
+      config.provider?.["custom-kilo"]?.models?.["kilo-auto/free"]?.id,
+    ).toBe("kilo-auto/free");
     expect(config.provider?.[KILO_CODE_PROVIDER_ID]).toBeUndefined();
   });
 
   test("uses the free Kilo model as the default", async () => {
-    globalThis.fetch = stubFetch(async () => Response.json({ data: [mockModel("kilo-auto/free")] }));
+    globalThis.fetch = stubFetch(async () =>
+      Response.json({ data: [mockModel("kilo-auto/free")] }),
+    );
 
-    const hooks = await KiloCodeOpenCodeProvider({} as Parameters<typeof KiloCodeOpenCodeProvider>[0]);
+    const hooks = await KiloCodeOpenCodeProvider(
+      {} as Parameters<typeof KiloCodeOpenCodeProvider>[0],
+    );
     const config: Config = {};
     await hooks.config?.(config);
 
@@ -389,12 +504,16 @@ describe("KiloCodeOpenCodeProvider", () => {
       throw new Error("network unavailable");
     });
 
-    const hooks = await KiloCodeOpenCodeProvider({} as Parameters<typeof KiloCodeOpenCodeProvider>[0]);
+    const hooks = await KiloCodeOpenCodeProvider(
+      {} as Parameters<typeof KiloCodeOpenCodeProvider>[0],
+    );
     const config: Config = {};
     await hooks.config?.(config);
 
     expect(config.model).toBe("kilo-code/kilo-auto/free");
-    expect(config.provider?.[KILO_CODE_PROVIDER_ID]?.models?.["kilo-auto/free"]?.id).toBe("kilo-auto/free");
+    expect(
+      config.provider?.[KILO_CODE_PROVIDER_ID]?.models?.["kilo-auto/free"]?.id,
+    ).toBe("kilo-auto/free");
   });
 });
 
@@ -406,11 +525,15 @@ describe("OpenCode 2 plugin", () => {
   });
 
   test("registers V2 credentials, provider, and models", async () => {
-    globalThis.fetch = stubFetch(async () => Response.json({
-      data: [mockModel("openai/gpt-5.1", {
-        opencode: { variants: { fast: { temperature: 0.2 } } },
-      })],
-    }));
+    globalThis.fetch = stubFetch(async () =>
+      Response.json({
+        data: [
+          mockModel("openai/gpt-5.1", {
+            opencode: { variants: { fast: { temperature: 0.2 } } },
+          }),
+        ],
+      }),
+    );
 
     const methods: unknown[] = [];
     let providerTransform: ((provider: any) => void) | undefined;
@@ -430,8 +553,16 @@ describe("OpenCode 2 plugin", () => {
           resolve: async () => undefined,
         },
       },
-      provider: { transform: async (callback: (provider: any) => void) => { providerTransform = callback; } },
-      model: { transform: async (callback: (model: any) => void) => { modelTransform = callback; } },
+      provider: {
+        transform: async (callback: (provider: any) => void) => {
+          providerTransform = callback;
+        },
+      },
+      model: {
+        transform: async (callback: (model: any) => void) => {
+          modelTransform = callback;
+        },
+      },
     } as any;
 
     await setupV2ForTest(ctx);
@@ -442,16 +573,24 @@ describe("OpenCode 2 plugin", () => {
       sourceConnection?: unknown;
     } = {};
     let defaultModel: { providerID: string; modelID: string } | undefined;
-    providerTransform?.({ add: (input: typeof registered) => Object.assign(registered, input) });
-    modelTransform?.({ default: {
-      get: () => defaultModel,
-      set: (providerID: string, modelID: string) => { defaultModel = { providerID, modelID }; },
-    } });
+    providerTransform?.({
+      add: (input: typeof registered) => Object.assign(registered, input),
+    });
+    modelTransform?.({
+      default: {
+        get: () => defaultModel,
+        set: (providerID: string, modelID: string) => {
+          defaultModel = { providerID, modelID };
+        },
+      },
+    });
 
-    expect(methods).toEqual([{
-      integrationID: "kilo-code",
-      method: { type: "key", label: "Kilo Gateway API key" },
-    }]);
+    expect(methods).toEqual([
+      {
+        integrationID: "kilo-code",
+        method: { type: "key", label: "Kilo Gateway API key" },
+      },
+    ]);
     expect(registered.info).toMatchObject({
       name: "Kilo Code Gateway",
       activation: "enabled",
@@ -466,11 +605,16 @@ describe("OpenCode 2 plugin", () => {
       variants: [{ id: "fast", settings: { temperature: 0.2 } }],
     });
     expect(registered.sourceConnection).toBeUndefined();
-    expect(defaultModel).toEqual({ providerID: "kilo-code", modelID: "openai/gpt-5.1" });
+    expect(defaultModel).toEqual({
+      providerID: "kilo-code",
+      modelID: "openai/gpt-5.1",
+    });
   });
 
   test("registers the free Kilo default when org discovery is unauthorized", async () => {
-    globalThis.fetch = stubFetch(async () => new Response("Unauthorized", { status: 401 }));
+    globalThis.fetch = stubFetch(
+      async () => new Response("Unauthorized", { status: 401 }),
+    );
 
     let providerTransform: ((provider: any) => void) | undefined;
     let modelTransform: ((model: any) => void) | undefined;
@@ -479,30 +623,60 @@ describe("OpenCode 2 plugin", () => {
       options: { organizationId: "org_v2" },
       integration: {
         transform: async (callback: (editor: any) => void) => {
-          callback({ update: () => undefined, method: { update: () => undefined } });
+          callback({
+            update: () => undefined,
+            method: { update: () => undefined },
+          });
         },
-        connection: { active: async () => undefined, resolve: async () => undefined },
+        connection: {
+          active: async () => undefined,
+          resolve: async () => undefined,
+        },
       },
-      provider: { transform: async (callback: (provider: any) => void) => { providerTransform = callback; } },
-      model: { transform: async (callback: (model: any) => void) => { modelTransform = callback; } },
+      provider: {
+        transform: async (callback: (provider: any) => void) => {
+          providerTransform = callback;
+        },
+      },
+      model: {
+        transform: async (callback: (model: any) => void) => {
+          modelTransform = callback;
+        },
+      },
     } as any;
 
     await setupV2ForTest(ctx);
 
     let registeredModels: Array<Record<string, unknown>> = [];
     let defaultModel: { providerID: string; modelID: string } | undefined;
-    providerTransform?.({ add: (input: { models: Array<Record<string, unknown>> }) => { registeredModels = input.models; } });
-    modelTransform?.({ default: {
-      get: () => defaultModel,
-      set: (providerID: string, modelID: string) => { defaultModel = { providerID, modelID }; },
-    } });
+    providerTransform?.({
+      add: (input: { models: Array<Record<string, unknown>> }) => {
+        registeredModels = input.models;
+      },
+    });
+    modelTransform?.({
+      default: {
+        get: () => defaultModel,
+        set: (providerID: string, modelID: string) => {
+          defaultModel = { providerID, modelID };
+        },
+      },
+    });
 
-    expect(registeredModels[0]).toMatchObject({ name: "kilo-auto/free", enabled: true });
-    expect(defaultModel).toEqual({ providerID: "kilo-code", modelID: "kilo-auto/free" });
+    expect(registeredModels[0]).toMatchObject({
+      name: "kilo-auto/free",
+      enabled: true,
+    });
+    expect(defaultModel).toEqual({
+      providerID: "kilo-code",
+      modelID: "kilo-auto/free",
+    });
   });
 
   test("preserves an explicit V2 catalog default", async () => {
-    globalThis.fetch = stubFetch(async () => Response.json({ data: [mockModel("kilo-auto/free")] }));
+    globalThis.fetch = stubFetch(async () =>
+      Response.json({ data: [mockModel("kilo-auto/free")] }),
+    );
 
     let modelTransform: ((model: any) => void) | undefined;
     const ctx = {
@@ -510,27 +684,47 @@ describe("OpenCode 2 plugin", () => {
       options: { defaultModel: "kilo-auto/free" },
       integration: {
         transform: async (callback: (editor: any) => void) => {
-          callback({ update: () => undefined, method: { update: () => undefined } });
+          callback({
+            update: () => undefined,
+            method: { update: () => undefined },
+          });
         },
-        connection: { active: async () => undefined, resolve: async () => undefined },
+        connection: {
+          active: async () => undefined,
+          resolve: async () => undefined,
+        },
       },
       provider: { transform: async () => undefined },
-      model: { transform: async (callback: (model: any) => void) => { modelTransform = callback; } },
+      model: {
+        transform: async (callback: (model: any) => void) => {
+          modelTransform = callback;
+        },
+      },
     } as any;
 
     await setupV2ForTest(ctx);
 
     let defaultModel = { providerID: "openai", modelID: "gpt-5.6-sol" };
-    modelTransform?.({ default: {
-      get: () => defaultModel,
-      set: (providerID: string, modelID: string) => { defaultModel = { providerID, modelID }; },
-    } });
+    modelTransform?.({
+      default: {
+        get: () => defaultModel,
+        set: (providerID: string, modelID: string) => {
+          defaultModel = { providerID, modelID };
+        },
+      },
+    });
 
-    expect(defaultModel).toEqual({ providerID: "openai", modelID: "gpt-5.6-sol" });
+    expect(defaultModel).toEqual({
+      providerID: "openai",
+      modelID: "gpt-5.6-sol",
+    });
   });
 
   describe("V2 credential resolution", () => {
-    type Connection = { active: () => Promise<unknown>; resolve: () => Promise<unknown> };
+    type Connection = {
+      active: () => Promise<unknown>;
+      resolve: () => Promise<unknown>;
+    };
 
     async function discoveryAuthWithLegacyKey(connection: Connection) {
       const dir = mkdtempSync(join(tmpdir(), "kilo-auth-"));
@@ -538,7 +732,9 @@ describe("OpenCode 2 plugin", () => {
       mkdirSync(join(dir, "opencode"));
       writeFileSync(
         join(dir, "opencode", "auth.json"),
-        JSON.stringify({ [KILO_CODE_PROVIDER_ID]: { type: "api", key: "legacy-key" } }),
+        JSON.stringify({
+          [KILO_CODE_PROVIDER_ID]: { type: "api", key: "legacy-key" },
+        }),
       );
 
       const seen: Array<string | null> = [];
@@ -552,7 +748,10 @@ describe("OpenCode 2 plugin", () => {
         options: {},
         integration: {
           transform: async (callback: (editor: any) => void) => {
-            callback({ update: () => undefined, method: { update: () => undefined } });
+            callback({
+              update: () => undefined,
+              method: { update: () => undefined },
+            });
           },
           connection,
         },
@@ -577,7 +776,9 @@ describe("OpenCode 2 plugin", () => {
     });
 
     test("binds the provider inventory to the active V2 connection", async () => {
-      globalThis.fetch = stubFetch(async () => Response.json({ data: [mockModel("kilo-auto/free")] }));
+      globalThis.fetch = stubFetch(async () =>
+        Response.json({ data: [mockModel("kilo-auto/free")] }),
+      );
 
       const connection = { id: "conn" };
       let registeredConnection: unknown;
@@ -586,7 +787,10 @@ describe("OpenCode 2 plugin", () => {
         options: {},
         integration: {
           transform: async (callback: (editor: any) => void) => {
-            callback({ update: () => undefined, method: { update: () => undefined } });
+            callback({
+              update: () => undefined,
+              method: { update: () => undefined },
+            });
           },
           connection: {
             active: async () => connection,
@@ -595,7 +799,11 @@ describe("OpenCode 2 plugin", () => {
         },
         provider: {
           transform: async (callback: (provider: any) => void) => {
-            callback({ add: (input: { sourceConnection?: unknown }) => { registeredConnection = input.sourceConnection; } });
+            callback({
+              add: (input: { sourceConnection?: unknown }) => {
+                registeredConnection = input.sourceConnection;
+              },
+            });
           },
         },
         model: { transform: async () => undefined },
@@ -617,7 +825,9 @@ describe("OpenCode 2 plugin", () => {
     test("does not revive the legacy key when the V2 connection fails to resolve", async () => {
       const seen = await discoveryAuthWithLegacyKey({
         active: async () => ({ id: "conn" }),
-        resolve: async () => { throw new Error("credential store unavailable"); },
+        resolve: async () => {
+          throw new Error("credential store unavailable");
+        },
       });
       expect(seen).toEqual([null]);
     });
@@ -639,7 +849,9 @@ describe("OpenCode 2 plugin", () => {
       });
 
       await setupV2ForTest(harness.ctx);
-      expect(harness.registrations.at(-1)?.sourceConnection).toEqual({ id: "conn-a" });
+      expect(harness.registrations.at(-1)?.sourceConnection).toEqual({
+        id: "conn-a",
+      });
 
       connection = { id: "conn-b" };
       apiKey = "key-b";
@@ -648,23 +860,31 @@ describe("OpenCode 2 plugin", () => {
         data: { integrationID: KILO_CODE_PROVIDER_ID, credentialID: "conn-b" },
       });
 
-      await waitFor(() => harness.reloadCount() === 1, "the connection switch to refresh the inventory");
+      await waitFor(
+        () => harness.reloadCount() === 1,
+        "the connection switch to refresh the inventory",
+      );
 
       const refreshed = harness.registrations.at(-1);
       expect(harness.reloadCount()).toBe(1);
       expect(refreshed?.sourceConnection).toEqual({ id: "conn-b" });
-      expect(refreshed?.models?.map((model) => model.name)).toContain("model-for-key-b");
+      expect(refreshed?.models?.map((model) => model.name)).toContain(
+        "model-for-key-b",
+      );
       expect(authHeaders).toEqual(["Bearer key-a", "Bearer key-b"]);
     });
 
     test("binds the inventory when a connection appears after startup", async () => {
       let connection: Record<string, unknown> | undefined;
       let apiKey: string | undefined;
-      globalThis.fetch = stubFetch(async () => Response.json({ data: [mockModel("kilo-auto/free")] }));
+      globalThis.fetch = stubFetch(async () =>
+        Response.json({ data: [mockModel("kilo-auto/free")] }),
+      );
 
       const harness = v2TestHarness({
         active: async () => connection,
-        resolve: async () => (apiKey ? { type: "key", key: apiKey } : undefined),
+        resolve: async () =>
+          apiKey ? { type: "key", key: apiKey } : undefined,
       });
 
       await setupV2ForTest(harness.ctx);
@@ -674,14 +894,21 @@ describe("OpenCode 2 plugin", () => {
       apiKey = "key-a";
       harness.events.push({ type: "credential.updated", data: {} });
 
-      await waitFor(() => harness.reloadCount() === 1, "the new connection to refresh the inventory");
+      await waitFor(
+        () => harness.reloadCount() === 1,
+        "the new connection to refresh the inventory",
+      );
 
       expect(harness.reloadCount()).toBe(1);
-      expect(harness.registrations.at(-1)?.sourceConnection).toEqual({ id: "conn-a" });
+      expect(harness.registrations.at(-1)?.sourceConnection).toEqual({
+        id: "conn-a",
+      });
     });
 
     test("ignores connection switches for other integrations", async () => {
-      globalThis.fetch = stubFetch(async () => Response.json({ data: [mockModel("kilo-auto/free")] }));
+      globalThis.fetch = stubFetch(async () =>
+        Response.json({ data: [mockModel("kilo-auto/free")] }),
+      );
 
       const harness = v2TestHarness({
         active: async () => ({ id: "conn-a" }),
@@ -697,7 +924,10 @@ describe("OpenCode 2 plugin", () => {
         data: { integrationID: "github", credentialID: "conn-x" },
       });
 
-      await waitFor(() => harness.events.settled(), "the unrelated switch to be ignored");
+      await waitFor(
+        () => harness.events.settled(),
+        "the unrelated switch to be ignored",
+      );
 
       expect(harness.activeCalls()).toBe(activeCallsAfterSetup);
       expect(harness.registrations.length).toBe(registrationsAfterSetup);
@@ -721,7 +951,12 @@ describe("OpenCode 2 plugin", () => {
 
       harness.events.push({ type: "credential.updated", data: {} });
 
-      await waitFor(() => harness.activeCalls() === activeCallsAfterSetup + 1 && harness.events.settled(), "the credential update to be inspected");
+      await waitFor(
+        () =>
+          harness.activeCalls() === activeCallsAfterSetup + 1 &&
+          harness.events.settled(),
+        "the credential update to be inspected",
+      );
 
       // refresh() resolved the connection but skipped discovery and reload.
       expect(harness.activeCalls()).toBe(activeCallsAfterSetup + 1);
@@ -754,10 +989,15 @@ describe("OpenCode 2 plugin", () => {
         data: { integrationID: KILO_CODE_PROVIDER_ID, credentialID: "conn-b" },
       });
 
-      await waitFor(() => harness.reloadCount() === 1 && harness.events.settled(), "the event burst to be processed");
+      await waitFor(
+        () => harness.reloadCount() === 1 && harness.events.settled(),
+        "the event burst to be processed",
+      );
 
       expect(harness.reloadCount()).toBe(1);
-      expect(harness.registrations.at(-1)?.sourceConnection).toEqual({ id: "conn-b" });
+      expect(harness.registrations.at(-1)?.sourceConnection).toEqual({
+        id: "conn-b",
+      });
       expect(authHeaders).toEqual(["Bearer key-a", "Bearer key-b"]);
     });
 
@@ -802,7 +1042,11 @@ describe("OpenCode auth storage", () => {
   }
 
   test("reads oauth access token from OpenCode auth store", () => {
-    const dir = withAuthFile(JSON.stringify({ [KILO_CODE_PROVIDER_ID]: { type: "oauth", access: "oauth-token" } }));
+    const dir = withAuthFile(
+      JSON.stringify({
+        [KILO_CODE_PROVIDER_ID]: { type: "oauth", access: "oauth-token" },
+      }),
+    );
     try {
       expect(authFilePath()).toBe(join(dir, "opencode", "auth.json"));
       expect(readOpenCodeApiKey(KILO_CODE_PROVIDER_ID)).toBe("oauth-token");
@@ -825,7 +1069,9 @@ describe("OpenCode auth storage", () => {
   });
 
   test("model discovery reads auth from custom provider id", async () => {
-    const dir = withAuthFile(JSON.stringify({ "custom-kilo": { type: "api", key: "custom-token" } }));
+    const dir = withAuthFile(
+      JSON.stringify({ "custom-kilo": { type: "api", key: "custom-token" } }),
+    );
     const seen: string[] = [];
     try {
       await discoverKiloCodeModels({
@@ -846,7 +1092,11 @@ describe("OpenCode auth storage", () => {
 describe("createKiloCode", () => {
   test("injects organization header", async () => {
     const { createKiloCode } = await import("../src/provider");
-    const provider = createKiloCode({ organizationId: "org-abc", apiKey: "key", name: "test" });
+    const provider = createKiloCode({
+      organizationId: "org-abc",
+      apiKey: "key",
+      name: "test",
+    });
     expect(provider).toBeDefined();
   });
 

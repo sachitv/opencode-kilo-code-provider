@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd /workspace
 bun install --frozen-lockfile
-bun run check
+bun run verify
 
 # OpenCode 1.x waits for a background Arborist install of @opencode-ai/plugin
 # into every config directory before loading external plugins. That install

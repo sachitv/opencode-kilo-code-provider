@@ -1,6 +1,6 @@
 FROM debian:bookworm-slim@sha256:88200866dfff7ea7f5cbcb6ec7c8a701889efe6fe859fe64d6990e4b07ea4171
 
-ARG BUN_VERSION=1.4.2
+ARG BUN_VERSION=1.5.0
 ARG OPENCODE_V1_VERSION=1.18.31
 ARG TARGETARCH
 
@@ -20,8 +20,8 @@ RUN rm -f /etc/apt/sources.list.d/debian.sources \
   && rm -rf /var/lib/apt/lists/*
 
 RUN case "$TARGETARCH" in \
-    amd64) bun_arch=x64; bun_sha256=36368faef7527875d5ffa52e53cd48021741f2a83eb6208a8dd64068d422a913 ;; \
-    arm64) bun_arch=aarch64; bun_sha256=54328bbc2d9c8e0c9f892c544d66c57a83b84139e34909e5ee81758f1ac8fda7 ;; \
+    amd64) bun_arch=x64; bun_sha256=a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e ;; \
+    arm64) bun_arch=aarch64; bun_sha256=24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159 ;; \
     *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
   esac \
   && curl --fail --silent --show-error --location \
