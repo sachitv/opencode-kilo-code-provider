@@ -45,7 +45,16 @@ function parsePrice(price: string | null | undefined): number {
   return isNaN(n) ? 0 : n * 1_000_000;
 }
 
-const FAMILY_PATTERNS = ["claude", "gpt", "gemini", "llama", "mistral", "deepseek", "kimi", "glm"];
+const FAMILY_PATTERNS = [
+  "claude",
+  "gpt",
+  "gemini",
+  "llama",
+  "mistral",
+  "deepseek",
+  "kimi",
+  "glm",
+];
 
 function extractFamily(modelId: string): string {
   const name = modelId.split("/")[1] ?? "";
@@ -56,14 +65,27 @@ type Modality = "text" | "audio" | "image" | "video" | "pdf";
 
 function parseModalities(raw: string[] | undefined): Modality[] {
   if (!raw) return ["text"];
-  const valid: Modality[] = raw.filter((m): m is Modality =>
-    m === "text" || m === "audio" || m === "image" || m === "video" || m === "pdf",
+  const valid: Modality[] = raw.filter(
+    (m): m is Modality =>
+      m === "text" ||
+      m === "audio" ||
+      m === "image" ||
+      m === "video" ||
+      m === "pdf",
   );
-  return valid.length === 0 ? ["text"] : valid.includes("text") ? valid : ["text", ...valid];
+  return valid.length === 0
+    ? ["text"]
+    : valid.includes("text")
+      ? valid
+      : ["text", ...valid];
 }
 
 function outputLimit(item: OpenRouterModel, context: number): number {
-  return item.top_provider?.max_completion_tokens ?? item.max_completion_tokens ?? (Math.ceil(context * 0.2) || DEFAULT_OUTPUT);
+  return (
+    item.top_provider?.max_completion_tokens ??
+    item.max_completion_tokens ??
+    (Math.ceil(context * 0.2) || DEFAULT_OUTPUT)
+  );
 }
 
 function modelCost(item: OpenRouterModel): KiloModel["cost"] {
@@ -88,7 +110,12 @@ export type KiloModel = {
   id: string;
   name: string;
   family: string;
-  cost: { input: number; output: number; cache_read: number; cache_write: number };
+  cost: {
+    input: number;
+    output: number;
+    cache_read: number;
+    cache_write: number;
+  };
   limit: { context: number; output: number };
   tool_call: boolean;
   reasoning: boolean;
@@ -131,14 +158,21 @@ function discoveryURL(organizationId: string | undefined): string {
     : KILO_CODE_DISCOVERY_BASE;
 }
 
-function discoveryHeaders(options: DiscoveryOptions, apiKey: string | undefined): Record<string, string> {
+function discoveryHeaders(
+  options: DiscoveryOptions,
+  apiKey: string | undefined,
+): Record<string, string> {
   const headers: Record<string, string> = {};
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-  if (options.organizationId) headers[KILO_CODE_ORGANIZATION_HEADER] = options.organizationId;
+  if (options.organizationId)
+    headers[KILO_CODE_ORGANIZATION_HEADER] = options.organizationId;
   return headers;
 }
 
-function modelsFromResponse(items: OpenRouterModel[] | undefined, npm: string): Record<string, KiloModel> {
+function modelsFromResponse(
+  items: OpenRouterModel[] | undefined,
+  npm: string,
+): Record<string, KiloModel> {
   const models: Record<string, KiloModel> = {};
   for (const item of items ?? []) {
     if (typeof item.id !== "string" || item.id.length === 0) continue;
@@ -147,12 +181,20 @@ function modelsFromResponse(items: OpenRouterModel[] | undefined, npm: string): 
   return models;
 }
 
-export async function discoverKiloCodeModels(options: DiscoveryOptions = {}): Promise<Record<string, KiloModel>> {
-  const npm = options.providerNpm ?? new URL("./provider.js", import.meta.url).href;
-  const apiKey = "apiKey" in options ? options.apiKey : readOpenCodeApiKey(options.providerID ?? KILO_CODE_PROVIDER_ID);
+export async function discoverKiloCodeModels(
+  options: DiscoveryOptions = {},
+): Promise<Record<string, KiloModel>> {
+  const npm =
+    options.providerNpm ?? new URL("./provider.js", import.meta.url).href;
+  const apiKey =
+    "apiKey" in options
+      ? options.apiKey
+      : readOpenCodeApiKey(options.providerID ?? KILO_CODE_PROVIDER_ID);
 
   const url = `${discoveryURL(options.organizationId).replace(/\/$/, "")}/models`;
-  const response = await (options.fetch ?? fetch)(url, { headers: discoveryHeaders(options, apiKey) });
+  const response = await (options.fetch ?? fetch)(url, {
+    headers: discoveryHeaders(options, apiKey),
+  });
   if (!response.ok) return {};
 
   const body = (await response.json()) as { data?: OpenRouterModel[] };

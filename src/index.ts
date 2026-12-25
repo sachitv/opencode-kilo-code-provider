@@ -25,9 +25,14 @@ function providerEntry() {
   return new URL("./provider.js", import.meta.url).href;
 }
 
-function resolveOrgId(options: PluginOptions, config: Config, providerID: string): string | undefined {
+function resolveOrgId(
+  options: PluginOptions,
+  config: Config,
+  providerID: string,
+): string | undefined {
   if (options.organizationId) return options.organizationId;
-  const opts = config.provider?.[providerID]?.options as Record<string, unknown> | undefined;
+  const opts = config.provider?.[providerID]?.options as
+    Record<string, unknown> | undefined;
   const v = opts?.organizationId;
   return typeof v === "string" ? v : undefined;
 }
@@ -51,9 +56,16 @@ function modelToConfigEntry(m: KiloModel) {
   };
 }
 
-function providerOptions(config: Config, providerID: string, organizationId: string | undefined, baseURL: string) {
+function providerOptions(
+  config: Config,
+  providerID: string,
+  organizationId: string | undefined,
+  baseURL: string,
+) {
   const existing = config.provider?.[providerID]?.options ?? {};
-  const headers = organizationId ? { [KILO_CODE_ORGANIZATION_HEADER]: organizationId } : undefined;
+  const headers = organizationId
+    ? { [KILO_CODE_ORGANIZATION_HEADER]: organizationId }
+    : undefined;
 
   return {
     ...existing,
@@ -98,35 +110,50 @@ function ensureDefaultModel(
 }
 
 function modelToV2Info(m: KiloModel, providerID: string) {
-  const model = Model.Info.default(Provider.ID.make(providerID), Model.ID.make(m.id));
+  const model = Model.Info.default(
+    Provider.ID.make(providerID),
+    Model.ID.make(m.id),
+  );
   Object.assign(model, {
     name: m.name,
     family: m.family,
     status: m.status,
     enabled: true,
-    cost: [{
-      input: m.cost.input,
-      output: m.cost.output,
-      cache: { read: m.cost.cache_read, write: m.cost.cache_write },
-    }],
+    cost: [
+      {
+        input: m.cost.input,
+        output: m.cost.output,
+        cache: { read: m.cost.cache_read, write: m.cost.cache_write },
+      },
+    ],
     limit: { context: m.limit.context, output: m.limit.output },
     capabilities: {
       tools: m.tool_call,
       input: m.input_modalities,
       output: m.output_modalities,
     },
-    variants: Object.entries(m.variants ?? {}).map(([id, settings]) => ({ id, settings })),
+    variants: Object.entries(m.variants ?? {}).map(([id, settings]) => ({
+      id,
+      settings,
+    })),
   });
   return model;
 }
 
-function applyDefaultModel(config: Config, providerID: string, defaultModel: string | undefined): void {
+function applyDefaultModel(
+  config: Config,
+  providerID: string,
+  defaultModel: string | undefined,
+): void {
   if (defaultModel && !config.model) {
     config.model = `${providerID}/${defaultModel}`;
   }
 }
 
-export const KiloCodeOpenCodeProvider: Plugin = async (_ctx, rawOptions = {}) => {
+export const KiloCodeOpenCodeProvider: Plugin = async (
+  _ctx,
+  rawOptions = {},
+) => {
   const options = rawOptions as PluginOptions;
   const providerID = options.providerID ?? KILO_CODE_PROVIDER_ID;
 
@@ -165,7 +192,9 @@ export const KiloCodeOpenCodeProvider: Plugin = async (_ctx, rawOptions = {}) =>
   };
 };
 
-type V2Connection = NonNullable<Awaited<ReturnType<V2Context["integration"]["connection"]["active"]>>>;
+type V2Connection = NonNullable<
+  Awaited<ReturnType<V2Context["integration"]["connection"]["active"]>>
+>;
 
 async function v2Auth(
   ctx: V2Context,
@@ -184,12 +213,14 @@ async function v2Auth(
   }
 
   try {
-    const credential = await ctx.integration.connection.resolve(sourceConnection);
-    const apiKey = credential?.type === "key"
-      ? credential.key
-      : credential?.type === "oauth"
-        ? credential.access
-        : undefined;
+    const credential =
+      await ctx.integration.connection.resolve(sourceConnection);
+    const apiKey =
+      credential?.type === "key"
+        ? credential.key
+        : credential?.type === "oauth"
+          ? credential.access
+          : undefined;
     return { ...(apiKey ? { apiKey } : {}), sourceConnection };
   } catch {
     // A failed resolve must not revive a stale legacy key. Retain the connection
@@ -218,12 +249,17 @@ async function setupV2(ctx: V2Context): Promise<() => void> {
   const npm = providerEntry();
   const controller = new AbortController();
   type Auth = Awaited<ReturnType<typeof v2Auth>>;
-  const sameAuth = (a: Auth | undefined, b: Auth) => a !== undefined &&
-    a.apiKey === b.apiKey && JSON.stringify(a.sourceConnection) === JSON.stringify(b.sourceConnection);
+  const sameAuth = (a: Auth | undefined, b: Auth) =>
+    a !== undefined &&
+    a.apiKey === b.apiKey &&
+    JSON.stringify(a.sourceConnection) === JSON.stringify(b.sourceConnection);
   const toInventory = (auth: Auth, models: Record<string, KiloModel>) => ({
-    models: Object.values(ensureDefaultModel(models, defaultModel, npm))
-      .map((model) => modelToV2Info(model, providerID)),
-    ...(auth.sourceConnection ? { sourceConnection: auth.sourceConnection } : {}),
+    models: Object.values(ensureDefaultModel(models, defaultModel, npm)).map(
+      (model) => modelToV2Info(model, providerID),
+    ),
+    ...(auth.sourceConnection
+      ? { sourceConnection: auth.sourceConnection }
+      : {}),
   });
   const loadInventory = async (auth: Auth, signal: AbortSignal) => {
     const discoveredModels = await discoverKiloCodeModels({
@@ -252,12 +288,19 @@ async function setupV2(ctx: V2Context): Promise<() => void> {
   let retry: ReturnType<typeof setTimeout> | undefined;
   let retryDelay = 1_000;
   let ready!: () => void;
-  const initialized = new Promise<void>((resolve) => { ready = resolve; });
-  const clearRetry = () => { clearTimeout(retry); retry = undefined; };
+  const initialized = new Promise<void>((resolve) => {
+    ready = resolve;
+  });
+  const clearRetry = () => {
+    clearTimeout(retry);
+    retry = undefined;
+  };
   const scheduleRetry = () => {
     clearRetry();
     if (controller.signal.aborted) return;
-    retry = setTimeout(() => { void refresh(true); }, retryDelay);
+    retry = setTimeout(() => {
+      void refresh(true);
+    }, retryDelay);
     retry.unref();
     retryDelay = Math.min(retryDelay * 2, 30_000);
   };
@@ -290,7 +333,11 @@ async function setupV2(ctx: V2Context): Promise<() => void> {
       // the configured default for this account while retrying its discovery.
       completedAuth = undefined;
       inventory = toInventory(auth, {});
-      try { await ctx.provider.reload(); } catch { /* Retry publication too. */ }
+      try {
+        await ctx.provider.reload();
+      } catch {
+        /* Retry publication too. */
+      }
       if (signal.aborted || current !== generation) return;
       console.error("kilo-code: failed to refresh model inventory; retrying");
       scheduleRetry();
@@ -308,13 +355,23 @@ async function setupV2(ctx: V2Context): Promise<() => void> {
   // the next account switch. Generation checks discard superseded results.
   void (async () => {
     try {
-      for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
-        if (event.type !== "credential.updated" && event.type !== "integration.updated" &&
-          !(event.type === "credential.switched" && event.data.integrationID === providerID)) continue;
+      for await (const event of ctx.event.subscribe({
+        signal: controller.signal,
+      })) {
+        if (
+          event.type !== "credential.updated" &&
+          event.type !== "integration.updated" &&
+          !(
+            event.type === "credential.switched" &&
+            event.data.integrationID === providerID
+          )
+        )
+          continue;
         void refresh();
       }
     } catch {
-      if (!controller.signal.aborted) console.error("kilo-code: model inventory event subscription failed");
+      if (!controller.signal.aborted)
+        console.error("kilo-code: model inventory event subscription failed");
     }
   })();
 
@@ -336,11 +393,14 @@ async function setupV2(ctx: V2Context): Promise<() => void> {
         name: "Kilo Code Gateway",
         activation: "enabled" as const,
         package: `aisdk:${providerEntry()}`,
-        integrationID: providerID as unknown as typeof emptyProvider.integrationID,
+        integrationID:
+          providerID as unknown as typeof emptyProvider.integrationID,
         settings: { ...emptyProvider.settings, baseURL },
         headers: {
           ...emptyProvider.headers,
-          ...(organizationId ? { [KILO_CODE_ORGANIZATION_HEADER]: organizationId } : {}),
+          ...(organizationId
+            ? { [KILO_CODE_ORGANIZATION_HEADER]: organizationId }
+            : {}),
         },
       };
       editor.add({
@@ -353,7 +413,8 @@ async function setupV2(ctx: V2Context): Promise<() => void> {
       if (!editor.default.get()) editor.default.set(providerID, defaultModel);
     });
     ready();
-    if (discoveryFailed && (auth.sourceConnection || auth.apiKey)) scheduleRetry();
+    if (discoveryFailed && (auth.sourceConnection || auth.apiKey))
+      scheduleRetry();
     return cleanup;
   } catch (error) {
     cleanup();
@@ -369,4 +430,7 @@ const v2Plugin: V2Plugin.Plugin = {
 };
 
 // V1 calls server(); V2 reads id/setup and ignores the legacy member.
-export default { ...V2Plugin.define(v2Plugin), server: KiloCodeOpenCodeProvider };
+export default {
+  ...V2Plugin.define(v2Plugin),
+  server: KiloCodeOpenCodeProvider,
+};

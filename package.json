@@ -17,9 +17,10 @@
   ],
   "scripts": {
     "build": "bun build src/index.ts src/provider.ts --outdir dist --target bun --format esm --external @ai-sdk/openai-compatible",
-    "typecheck": "tsc --noEmit",
-    "test": "bun test",
-    "check": "bun run typecheck && bun test && bun run build"
+    "typecheck": "bun check",
+    "fmt:check": "bun fmt --check src tests",
+    "test": "bun test --isolate",
+    "verify": "bun run typecheck && bun lint && bun run fmt:check && bun test && bun run build"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.48"
@@ -27,11 +28,11 @@
   "devDependencies": {
     "@opencode-ai/plugin": "^1.18.31",
     "@opencode/plugin": "^2.5.0",
-    "@types/bun": "^1.4.2",
+    "@types/bun": "^1.5.0",
     "typescript": "^7.0.2"
   },
   "engines": {
-    "bun": ">=1.1.0"
+    "bun": ">=1.5.0"
   },
   "publishConfig": {
     "access": "public"

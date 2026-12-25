@@ -121,11 +121,11 @@ The provider reads credentials from OpenCode at request time. No keys are stored
 
 ## Development
 
-This project uses [Bun](https://bun.sh) only. No npm.
+This project uses [Bun](https://bun.sh) 1.5.0 or newer only. No npm.
 
 ```bash
 bun install      # install deps
-bun run check    # typecheck + test + build
+bun run verify    # typecheck + test + build
 bun test         # run tests
 bun run build    # build dist/
 bun run typecheck # typecheck only

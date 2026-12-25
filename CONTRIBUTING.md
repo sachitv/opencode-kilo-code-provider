@@ -1,6 +1,6 @@
 # Contributing
 
-Contributions are welcome. This project uses [Bun](https://bun.sh) only, no npm.
+Contributions are welcome. This project uses [Bun](https://bun.sh) 1.5.0 or newer only, no npm.
 
 ## Setup
 
@@ -13,7 +13,7 @@ bun install
 ## Development Commands
 
 ```bash
-bun run check     # typecheck + tests + build (run before pushing)
+bun run verify     # typecheck + tests + build (run before pushing)
 bun test         # run tests only
 bun run typecheck # TypeScript type checking only
 bun run build     # build dist/ output
@@ -63,7 +63,7 @@ OpenCode 1 uses the same tuple form.
 
 ## Pull Request Checklist
 
-- `bun run check` passes (typecheck + tests + build)
+- `bun run verify` passes (typecheck + tests + build)
 - No secrets, API keys, or credentials in code or config
 - Tests cover new functionality
 - README updated if user-facing behavior changed
